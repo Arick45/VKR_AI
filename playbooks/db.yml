@@ -1,0 +1,34 @@
+---
+- name: Настройка роли db (mariadb)
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    role: db
+
+  tasks:
+    - name: Обновление кэша apt
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Установка MariaDB
+      ansible.builtin.apt:
+        name: mariadb-server
+        state: present
+
+    - name: mariadb запущен и включён
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
+
+    - name: Проверка сервиса
+      ansible.builtin.command: systemctl is-active mariadb
+      register: svc
+      changed_when: false
+
+    - name: Результат проверки
+      ansible.builtin.debug:
+        msg: "mariadb: {{ svc.stdout }}"

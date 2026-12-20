@@ -1,0 +1,35 @@
+---
+- name: Настройка роли web (nginx)
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    role: web
+
+  tasks:
+    - name: Обновление кэша apt
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Установка nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Стартовая страница
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        mode: "0644"
+        content: |
+          <html><body>
+          <h1>{{ ansible_hostname }}</h1>
+          <p>Роль: {{ role }}; развёрнуто контроллером на Temporal.</p>
+          </body></html>
+
+    - name: nginx запущен и включён
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true

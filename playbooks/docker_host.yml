@@ -1,0 +1,33 @@
+---
+# Роль узла Docker (software: docker)
+- name: Настройка узла Docker
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Установка Docker
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+
+    - name: Служба Docker запущена и включена
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Пользователь deploy в группе docker
+      ansible.builtin.user:
+        name: "{{ ansible_user_id | default('deploy') }}"
+        groups: docker
+        append: true
+
+    - name: Проверка работоспособности Docker
+      ansible.builtin.command: docker version
+      register: docker_version
+      changed_when: false
+
+    - name: Доклад о готовности
+      ansible.builtin.debug:
+        msg: "Docker готов на {{ inventory_hostname }}"

@@ -1,0 +1,27 @@
+---
+# Базовая настройка сервера (роль ПО: base)
+- name: Базовая настройка сервера
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Обновление кэша APT
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Установка базовых пакетов
+      ansible.builtin.apt:
+        name:
+          - curl
+          - htop
+          - jq
+          - python3
+          - sudo
+          - vim
+        state: present
+
+    - name: Часовой пояс
+      ansible.builtin.command: "timedatectl set-timezone {{ tz | default('Europe/Moscow') }}"
+      changed_when: false

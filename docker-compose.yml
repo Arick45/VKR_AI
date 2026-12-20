@@ -1,0 +1,58 @@
+name: deploy-controller
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  temporal:
+    image: temporalio/auto-setup:1.24.1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_USER=temporal
+      - POSTGRES_PWD=temporal
+      - POSTGRES_SEEDS=postgres
+
+  temporal-ui:
+    image: temporalio/ui:2.32.0
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    ports:
+      - "8080:8080"
+
+  controller:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    env_file: .env
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    ports:
+      - "8003:8003"
+    volumes:
+      - ./data:/data
+      - ./playbooks:/app/playbooks:ro
+      - ./preseed:/app/preseed:ro
+
+volumes:
+  pgdata:

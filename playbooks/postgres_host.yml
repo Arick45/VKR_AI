@@ -1,0 +1,27 @@
+---
+# Роль сервера PostgreSQL (software: postgres)
+- name: Настройка сервера PostgreSQL
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Установка PostgreSQL
+      ansible.builtin.apt:
+        name: postgresql
+        state: present
+
+    - name: Служба postgresql запущена и включена
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+
+    - name: Проверка готовности
+      ansible.builtin.command: pg_isready
+      register: pg_ready
+      changed_when: false
+
+    - name: Доклад о готовности
+      ansible.builtin.debug:
+        msg: "{{ pg_ready.stdout | default('pg_isready ok') }} на {{ inventory_hostname }}"
