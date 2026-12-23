@@ -1,0 +1,1 @@
+{"vmid": 110, "name": "web-21", "ip": "192.168.1.202", "net_mode": "static", "netmask": "255.255.255.0", "gateway": "192.168.1.254", "dns": "192.168.1.254", "boot_dev": "/dev/sda", "boot_key": "scsi0"}

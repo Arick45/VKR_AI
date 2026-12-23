@@ -36,6 +36,8 @@ services:
       - temporal
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CSRF_COOKIE_INSECURE=true
+      - TEMPORAL_CORS_ORIGINS=http://192.168.1.84:8080,http://localhost:8080
     ports:
       - "8080:8080"
 
@@ -53,6 +55,20 @@ services:
       - ./data:/data
       - ./playbooks:/app/playbooks:ro
       - ./preseed:/app/preseed:ro
+
+  webui:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    command: ["uvicorn", "app.webui:app", "--host", "0.0.0.0", "--port", "8004"]
+    env_file: .env
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    ports:
+      - "8004:8004"
+    volumes:
+      - ./data:/data
 
 volumes:
   pgdata:

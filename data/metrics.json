@@ -1,0 +1,394 @@
+[
+ {
+  "actual_s": 0.2,
+  "expected_s": 15.6,
+  "ok": true,
+  "op_key": "web-01.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 1.0,
+  "expected_s": 21.2,
+  "ok": true,
+  "op_key": "web-01.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 49.7,
+  "ok": true,
+  "op_key": "web-01.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 839.9,
+  "expected_s": 493.0,
+  "ok": true,
+  "op_key": "web-01.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 5.5,
+  "expected_s": 37.2,
+  "ok": true,
+  "op_key": "web-01.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 12.5,
+  "ok": false,
+  "op_key": "web-01.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.4,
+  "ok": true,
+  "op_key": "web-11.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 0.9,
+  "expected_s": 2.0,
+  "ok": true,
+  "op_key": "web-11.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.3,
+  "expected_s": 0.4,
+  "ok": true,
+  "op_key": "web-11.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 960.6,
+  "expected_s": 1679.7,
+  "ok": true,
+  "op_key": "web-11.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 5.4,
+  "expected_s": 11.0,
+  "ok": true,
+  "op_key": "web-11.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 60.0,
+  "ok": false,
+  "op_key": "web-11.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-21.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 0.8,
+  "expected_s": 1.7,
+  "ok": true,
+  "op_key": "web-21.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-21.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 0.1,
+  "expected_s": 1460.2,
+  "ok": true,
+  "op_key": "web-21.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 2.0,
+  "expected_s": 9.2,
+  "ok": true,
+  "op_key": "web-21.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 84.0,
+  "ok": false,
+  "op_key": "web-21.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 0.3,
+  "ok": false,
+  "op_key": "web-23.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.4,
+  "ok": true,
+  "op_key": "web-11.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 0.9,
+  "expected_s": 1.4,
+  "ok": true,
+  "op_key": "web-11.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-11.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 765.4,
+  "expected_s": 919.9,
+  "ok": true,
+  "op_key": "web-11.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 5.4,
+  "expected_s": 6.6,
+  "ok": true,
+  "op_key": "web-11.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 108.0,
+  "ok": false,
+  "op_key": "web-11.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.3,
+  "expected_s": 0.4,
+  "ok": true,
+  "op_key": "web-11.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 1.6,
+  "expected_s": 1.3,
+  "ok": true,
+  "op_key": "web-11.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-11.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 917.6,
+  "expected_s": 922.5,
+  "ok": true,
+  "op_key": "web-11.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 11.1,
+  "expected_s": 6.6,
+  "ok": true,
+  "op_key": "web-11.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 132.0,
+  "ok": false,
+  "op_key": "web-11.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 1.8,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-21.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 3.6,
+  "expected_s": 1.5,
+  "ok": true,
+  "op_key": "web-21.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 1.7,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-21.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 776.7,
+  "expected_s": 982.1,
+  "ok": true,
+  "op_key": "web-21.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 5.4,
+  "expected_s": 8.8,
+  "ok": true,
+  "op_key": "web-21.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 155.9,
+  "ok": false,
+  "op_key": "web-21.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.3,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-31.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 1.2,
+  "expected_s": 1.5,
+  "ok": true,
+  "op_key": "web-31.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.3,
+  "ok": true,
+  "op_key": "web-31.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 710.4,
+  "expected_s": 982.1,
+  "ok": true,
+  "op_key": "web-31.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 5.4,
+  "expected_s": 8.8,
+  "ok": true,
+  "op_key": "web-31.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 155.9,
+  "ok": false,
+  "op_key": "web-31.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.9,
+  "ok": true,
+  "op_key": "web-21.ip",
+  "op_type": "allocate_ip",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 0.9,
+  "expected_s": 2.1,
+  "ok": true,
+  "op_key": "web-21.record",
+  "op_type": "create_device_record",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.2,
+  "expected_s": 0.6,
+  "ok": true,
+  "op_key": "web-21.vm",
+  "op_type": "create_vm",
+  "precond_ok": true
+ },
+ {
+  "actual_s": 530.4,
+  "expected_s": 921.4,
+  "ok": true,
+  "op_key": "web-21.install",
+  "op_type": "wait_install",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 5.4,
+  "expected_s": 7.5,
+  "ok": true,
+  "op_key": "web-21.boot",
+  "op_type": "boot_from_disk",
+  "precond_ok": null
+ },
+ {
+  "actual_s": 0.0,
+  "expected_s": 204.0,
+  "ok": false,
+  "op_key": "web-21.ping",
+  "op_type": "verify_ping",
+  "precond_ok": null
+ }
+]

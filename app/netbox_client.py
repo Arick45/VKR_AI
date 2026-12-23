@@ -107,11 +107,38 @@ class NetBoxClient:
         payload = {"address": address, "status": status, "description": description}
         return self._request("POST", "/ipam/ip-addresses/", payload)["id"]
 
+    def create_ip_strict(self, address: str, description: str = "",
+                         status: str = "active") -> int:
+        """Создаёт IP без предварительной проверки существования.
+
+        При параллельной развёртке «проверил-потом-создал» гонится: две
+        активности берут один свободный адрес. Здесь NetBox сам отвечает
+        HTTP 400, если адрес уже занят — вызывающий берёт следующий."""
+        payload = {"address": address, "status": status,
+                   "description": description}
+        return self._request("POST", "/ipam/ip-addresses/", payload)["id"]
+
     def mark_ip(self, address: str, description: str) -> int:
         return self.create_ip(address, description, status="reserved")
 
     def delete_ip(self, ip_id: int) -> None:
         self._request("DELETE", f"/ipam/ip-addresses/{ip_id}/")
+
+    def delete_deployment_ips(self, name: str, prefix: str) -> list[str]:
+        """Удаляет все IP, выделенные контроллером для одной ВМ.
+
+        Статические IP до завершения развёртывания не имеют primary_ip4,
+        поэтому ориентируемся на метку, записанную allocate_ip/resolve_ip.
+        """
+        descriptions = {f"выделена ВМ {name}", f"DHCP-адрес ВМ {name}"}
+        rows = self._get_list("/ipam/ip-addresses/",
+                              {"parent": prefix, "limit": 1000})
+        released = []
+        for row in rows:
+            if row.get("description") in descriptions:
+                self.delete_ip(row["id"])
+                released.append(row.get("address", str(row["id"])))
+        return released
 
     def assign_ip(self, ip_id: int, interface_id: int) -> None:
         self._request("PATCH", f"/ipam/ip-addresses/{ip_id}/", {

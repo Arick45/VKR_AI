@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Развёртывание серверной инфраструктуры</title>
+<style>
+:root{--bg:#0f172a;--card:#1b2c45;--line:#2c3e58;--tx:#e2e8f0;--mut:#94a3b8;
+--blue:#3a84ff;--cyan:#3ad2dc;--green:#46cc96;--amber:#ffb052}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
+header h1{font-size:17px;margin:0}
+header span{color:var(--mut);font-size:12px}
+main{display:grid;grid-template-columns:390px 1fr;gap:16px;padding:16px 22px;max-width:1500px;margin:0 auto}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+input,select{width:100%;background:#0c1424;border:1px solid var(--line);color:var(--tx);
+border-radius:6px;padding:6px 8px;font:inherit}
+input:focus,select:focus{outline:1px solid var(--blue)}
+.row{display:flex;gap:8px}
+.row>div{flex:1}
+.vm{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;position:relative}
+.vm .del{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--mut);cursor:pointer;font-size:15px}
+.disk{display:flex;gap:6px;margin-top:5px;align-items:center}
+.disk span{color:var(--mut);font-size:12px}
+button.primary{width:100%;background:var(--blue);color:#fff;border:none;border-radius:8px;
+padding:10px;font-size:14px;font-weight:600;cursor:pointer;margin-top:12px}
+button.primary:disabled{opacity:.5;cursor:default}
+button.ghost{background:none;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;font-size:12px}
+#msg{font-size:12px;color:var(--amber);min-height:16px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:12px}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:11px}
+.tag.running{background:#23355480;color:var(--cyan)}
+.tag.ok{background:#46cc9622;color:var(--green)}
+.tag.failed{background:#ffb05222;color:var(--amber)}
+.bar{background:#0c1424;border-radius:5px;height:8px;width:170px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--cyan);width:0;transition:width .5s}
+.stages{font-size:11px;color:var(--mut);margin-top:4px;max-width:360px}
+.stages b{color:var(--tx);font-weight:500}
+.mono{font-family:Consolas,monospace;font-size:11px;color:var(--mut)}
+details summary{cursor:pointer;font-size:12px;color:var(--blue)}
+.netbox-pick{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Развёртывание неоднородной серверной инфраструктуры</h1>
+  <span id="health">проверяю…</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Новое развёртывание</h2>
+    <label>Режим
+      <select id="mode">
+        <option value="adaptive">adaptive — план + волны + безопасные повторы</option>
+        <option value="fixed">fixed — базовый сценарий (для сравнения, гл. 3)</option>
+      </select>
+    </label>
+    <div id="vms"></div>
+    <button class="ghost" onclick="addVm()">+ добавить ВМ</button>
+    <div class="netbox-pick">
+      <label>Синхронизировать из NetBox
+        <select id="nbdev"><option value="">— устройства загружаются —</option></select>
+      </label>
+      <button class="ghost" onclick="syncNetbox()">подтянуть профиль устройства</button>
+    </div>
+    <button class="primary" id="go" onclick="deploy()">Развернуть</button>
+    <div id="msg"></div>
+  </section>
+  <section class="card">
+    <h2>Задания</h2>
+    <table>
+      <thead><tr><th>#</th><th>ВМ</th><th>Режим</th><th>Статус</th><th>Прогресс</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let STAGES={};
+function vmBlock(v={}){const d=document.createElement('div');d.className='vm';
+ d.innerHTML=`<button class="del" title="удалить">×</button>
+ <label>Имя ВМ <input class="n" value="${v.vm_name||''}" placeholder="web-01"></label>
+ <div class="row"><div><label>Роль (плейбук) <select class="r"></select></label></div>
+ <div><label>vCPU <input class="c" type="number" min="1" max="8" value="${v.cores||2}"></label></div>
+ <div><label>ОЗУ, МБ <input class="m" type="number" min="512" max="8192" step="256" value="${v.memory||2048}"></label></div></div>
+ <label>Диски (шинa: scsi / sata / virtio)</label><div class="disks"></div>
+ <button class="ghost" onclick="addDisk(this)">+ диск</button>
+ <div class="row" style="margin-top:8px"><div><label>Сетевая модель
+   <select class="nic"><option value="virtio">virtio</option><option value="e1000">e1000</option></select></label></div>
+ <div><label>Сеть <select class="net"><option value="static">статика (пул NetBox)</option><option value="dhcp">DHCP</option></select></label></div></div>`;
+ d.querySelector('.del').onclick=()=>d.remove();
+ if(v.nic_model)d.querySelector('.nic').value=v.nic_model;
+ if(v.net_mode)d.querySelector('.net').value=v.net_mode;
+ const dis=d.querySelector('.disks');
+ (v.disks&&v.disks.length?v.disks:[{size_gb:16,bus:'scsi'}]).forEach(x=>diskRow(dis,x));
+ return d;}
+function diskRow(box,x={}){const d=document.createElement('div');d.className='disk';
+ d.innerHTML=`<input class="sz" type="number" min="4" max="200" value="${x.size_gb||16}" style="width:84px">
+ <select class="bs"><option value="scsi">scsi</option><option value="sata">sata</option><option value="virtio">virtio</option></select>
+ <button class="ghost" onclick="this.parentNode.remove()">−</button><span>/загрузочный первый</span>`;
+ if(x.bus)d.querySelector('.bs').value=x.bus;box.appendChild(d);}
+function addDisk(b){const box=b.previousElementSibling;
+ if(box.children.length>=4)return alert('максимум 4 диска');diskRow(box);}
+function addVm(v){$('#vms').appendChild(vmBlock(v));fillRoles();}
+function fillRoles(){const rs=Object.keys(STAGES.roles||{});
+ if(!rs.length)return;
+ document.querySelectorAll('.r').forEach(sel=>{const cur=sel.value;
+  sel.innerHTML=rs.map(r=>`<option value="${r}">${r}</option>`).join('');
+  if(cur)sel.value=cur;});}
+function collect(){const out=[];
+ for(const d of document.querySelectorAll('.vm')){const g=s=>d.querySelector(s).value;
+  out.push({vm_name:g('.n').trim(),role:g('.r'),cores:+g('.c'),memory:+g('.m'),
+   nic_model:g('.nic'),net_mode:g('.net'),
+   disks:[...d.querySelectorAll('.disk')].map(x=>({size_gb:+x.querySelector('.sz').value,bus:x.querySelector('.bs').value}))});}
+ return out;}
+async function api(p,o){const r=await fetch(p,o);const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail||j));return j;}
+async function deploy(){const msg=$('#msg');msg.textContent='';
+ try{const body={mode:$('#mode').value,vms:collect()};
+  if(!body.vms.length)throw new Error('добавьте хотя бы одну ВМ');
+  $('#go').disabled=true;
+  const r=await api('/api/deployments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  msg.textContent='';msg.style.color='var(--green)';
+  msg.textContent='Запущено: задание #'+r.id;
+  document.querySelectorAll('.vm').forEach(x=>x.remove());addVm();refresh();
+ }catch(e){msg.style.color='var(--amber)';msg.textContent='Ошибка: '+e.message;}
+ finally{$('#go').disabled=false;}}
+async function cancel(id){if(!confirm('Отменить задание #'+id+'? Выполнится saga-откат (ВМ и IP освободятся).'))return;
+ try{await api('/api/deployments/'+id+'/cancel',{method:'POST'})}catch(e){alert(e.message)}refresh();}
+function fmtVms(v){return v.map(x=>x.vm_name).join(', ')}
+function stagesHtml(s){if(!s||!s.length)return'';
+ return s.map(x=>`<b>${x.op}</b>${x.done?' ✓':''}`).join(' · ');}
+async function refresh(){try{
+  const list=await api('/api/deployments');
+  $('#rows').innerHTML=list.map(r=>`<tr>
+   <td>${r.id}</td><td>${fmtVms(r.vms)}<div class="mono">${r.vms.map(v=>
+     `${v.role}: ${v.cores}c/${v.memory}МБ/${(v.disks||[]).map(d=>d.bus+d.size_gb+'G').join('+')} ${v.nic_model}/${v.net_mode}`).join('<br>')}</div></td>
+   <td>${r.mode}</td>
+   <td><span class="tag ${r.status==='ok'?'ok':r.status==='running'?'running':'failed'}">${r.status}</span>
+     ${r.duration_s?`<div class="mono">${r.duration_s} c</div>`:''}${r.error?`<div class="mono">${String(r.error).slice(0,140)}</div>`:''}</td>
+   <td>${r.progress!=null?`<div class="bar"><i style="width:${Math.round(r.progress*100)}%"></i></div><div class="mono">${Math.round(r.progress*100)}%</div>
+     <div class="stages">${stagesHtml(r.stages)}</div>`:'<span class="mono">—</span>'}</td>
+   <td>${r.status==='running'?`<button class="ghost" onclick="cancel(${r.id})">Отмена</button>`:''}</td></tr>`).join('');
+ }catch(e){$('#health').textContent='API недоступен: '+e.message}}
+async function loadStages(){try{STAGES=await api('/api/stages');
+ $('#health').textContent='контроллер доступен · режим: '+STAGES.modes.join('/');
+ if(!document.querySelectorAll('.vm').length)addVm();}catch(e){$('#health').textContent='API недоступен: '+e.message}}
+async function loadNetbox(){try{const ds=await api('/api/netbox/devices');
+ $('#nbdev').innerHTML='<option value="">— выберите устройство —</option>'+ds.map(d=>
+  `<option value='${JSON.stringify(d).replace(/'/g,"&#39;")}'>${d.name} (${d.role}, ${d.status})</option>`).join('');
+}catch(e){$('#nbdev').innerHTML='<option value="">NetBox недоступен: '+e.message+'</option>'}}
+function syncNetbox(){const raw=$('#nbdev').value;if(!raw)return;
+ const d=JSON.parse(raw);const cf=d.custom_fields||{};
+ addVm({vm_name:(d.name||'').toLowerCase(),cores:cf.vm_cores,memory:cf.vm_memory,
+  nic_model:cf.nic_model,net_mode:cf.net_mode,
+  disks:cf.vm_disk_gb?[{size_gb:cf.vm_disk_gb,bus:cf.disk_bus||'scsi'}]:undefined});}
+loadStages();loadNetbox();refresh();setInterval(refresh,5000);
+</script>
+</body>
+</html>

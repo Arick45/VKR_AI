@@ -19,14 +19,17 @@ class Config:
     NETBOX_TOKEN = os.environ.get("NETBOX_TOKEN", "")
     SITE_NAME = os.environ.get("SITE_NAME", "Lab")
     PREFIX = os.environ.get("PREFIX", "192.168.1.0/24")
-    IPAM_FIRST = os.environ.get("IPAM_FIRST", "192.168.1.200")
-    IPAM_LAST = os.environ.get("IPAM_LAST", "192.168.1.219")
+    IPAM_FIRST = os.environ.get("IPAM_FIRST", "192.168.1.120")
+    IPAM_LAST = os.environ.get("IPAM_LAST", "192.168.1.190")
 
     # --- Proxmox VE ---
     PROXMOX_HOST = os.environ.get("PROXMOX_HOST", "192.168.1.102")
     PROXMOX_PORT = _int("PROXMOX_PORT", 8006)
     PROXMOX_TOKEN_ID = os.environ.get("PROXMOX_TOKEN_ID", "root@pam!controller")
     PROXMOX_TOKEN_VALUE = os.environ.get("PROXMOX_TOKEN_VALUE", "")
+    # Пароль root@pam: только для root-only операций (args у ВМ).
+    # Токенам PVE запрещает args даже с privsep 0. В чат/репозиторий не пишем.
+    PROXMOX_ROOT_PASSWORD = os.environ.get("PROXMOX_ROOT_PASSWORD", "")
     NODE = os.environ.get("NODE", "pve")
     STORAGE_VM = os.environ.get("STORAGE_VM", "local-lvm")
     BRIDGE = os.environ.get("BRIDGE", "vmbr0")

@@ -1,0 +1,32 @@
+[
+ {
+  "run": 1,
+  "name": "exp-01",
+  "status": "failed",
+  "duration_s": null,
+  "expected_makespan_s": null,
+  "slr": null,
+  "p_success": null,
+  "error": "Workflow execution failed"
+ },
+ {
+  "run": 2,
+  "name": "exp-02",
+  "status": "failed",
+  "duration_s": null,
+  "expected_makespan_s": null,
+  "slr": null,
+  "p_success": null,
+  "error": "context deadline exceeded"
+ },
+ {
+  "run": 3,
+  "name": "exp-03",
+  "status": "failed",
+  "duration_s": null,
+  "expected_makespan_s": null,
+  "slr": null,
+  "p_success": null,
+  "error": "Workflow execution failed"
+ }
+]

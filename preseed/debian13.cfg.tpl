@@ -8,16 +8,9 @@ d-i debian-installer/locale string en_US
 d-i localechooser/supported-locales multiselect en_US.UTF-8
 d-i keyboard-configuration/xkb-keymap select us
 
-#### Сеть (статическая конфигурация от контроллера)
+#### Сеть (блок зависит от net_mode: static/dhcp — вставляет контроллер)
 d-i netcfg/choose_interface select auto
-d-i netcfg/disable_autoconfig boolean true
-d-i netcfg/dhcp_failed note
-d-i netcfg/dhcp_options select Configure network manually
-d-i netcfg/get_ipaddress string __IP__
-d-i netcfg/get_netmask string __NETMASK__
-d-i netcfg/get_gateway string __GATEWAY__
-d-i netcfg/get_nameservers string __DNS__
-d-i netcfg/confirm_static boolean true
+__NETCFG__
 
 #### Имя хоста
 d-i netcfg/get_hostname string __HOSTNAME__
@@ -40,9 +33,10 @@ d-i passwd/user-fullname string Deploy
 d-i passwd/username string __USER__
 d-i passwd/user-password-crypted password __PASSHASH__
 
-#### Разметка диска (весь диск, рецепт atomic)
+#### Разметка диска (весь ЗАГРУЗОЧНЫЙ диск; шина может быть scsi/sata -> /dev/sda
+#### или virtio -> /dev/vda — подставляет контроллер по профилю ВМ)
 d-i partman-auto/method string regular
-d-i partman-auto/disk string /dev/sda
+d-i partman-auto/disk string __ROOTDISK__
 d-i partman-auto/choose_recipe select atomic
 d-i partman-partitioning/confirm_write_new_label boolean true
 d-i partman/choose_partition select finish
@@ -60,6 +54,14 @@ d-i grub-installer/bootdev string default
 
 #### Финал
 d-i finish-install/reboot_in_progress note
+# По завершении установки ВМ ВЫКЛЮЧАЕТСЯ, а не перезагружается: иначе
+# QEMU снова поднимает ядро установщика (args -kernel), и ВМ «зависает»
+# в образе. Контроллер после сигнала boot2disk сам снимает args и
+# запускает ВМ с диска (этап boot_from_disk).
+d-i debian-installer/exit/poweroff boolean true
 
-#### late_command: SSH-ключ контроллера, sudo, сигнал завершения установки
-d-i preseed/late_command string mkdir -p /target/home/__USER__/.ssh; echo "__PUBKEY__" >> /target/home/__USER__/.ssh/authorized_keys; chroot /target chown -R __USER__:__USER__ /home/__USER__/.ssh; chmod 700 /target/home/__USER__/.ssh; chmod 600 /target/home/__USER__/.ssh/authorized_keys; echo "__USER__ ALL=(ALL) NOPASSWD:ALL" > /target/etc/sudoers.d/90-deploy; chmod 440 /target/etc/sudoers.d/90-deploy; sync; wget -q -O /dev/null __CTRLURL__/boot2disk/__VMID__; sync
+#### late_command: SSH-ключ контроллера, sudo, report-ip.service, сигнал
+# report-ip.service (первая загрузка): сообщает контроллеру фактический
+# адрес ВМ — в DHCP-режиме его принимает этап resolve_ip, в static —
+# это контроль назначенного адреса.
+d-i preseed/late_command string mkdir -p /target/home/__USER__/.ssh; echo "__PUBKEY__" >> /target/home/__USER__/.ssh/authorized_keys; chroot /target chown -R __USER__:__USER__ /home/__USER__/.ssh; chmod 700 /target/home/__USER__/.ssh; chmod 600 /target/home/__USER__/.ssh/authorized_keys; echo "__USER__ ALL=(ALL) NOPASSWD:ALL" > /target/etc/sudoers.d/90-deploy; chmod 440 /target/etc/sudoers.d/90-deploy; mkdir -p /target/usr/local/bin /target/etc/systemd/system/multi-user.target.wants; echo '#!/bin/sh' > /target/usr/local/bin/report-ip.sh; echo 'n=0' >> /target/usr/local/bin/report-ip.sh; echo 'while [ $n -lt 30 ]; do' >> /target/usr/local/bin/report-ip.sh; echo 'set -- $(hostname -I)' >> /target/usr/local/bin/report-ip.sh; echo 'if [ -n "$1" ]; then wget -q -O /dev/null __CTRLURL__/report-ip/__VMID__?ip=$1; exit 0; fi' >> /target/usr/local/bin/report-ip.sh; echo 'n=$((n+1))' >> /target/usr/local/bin/report-ip.sh; echo 'sleep 2' >> /target/usr/local/bin/report-ip.sh; echo 'done' >> /target/usr/local/bin/report-ip.sh; chmod 755 /target/usr/local/bin/report-ip.sh; echo '[Unit]' > /target/etc/systemd/system/report-ip.service; echo 'Description=Report VM ip to deploy controller' >> /target/etc/systemd/system/report-ip.service; echo 'After=network-online.target' >> /target/etc/systemd/system/report-ip.service; echo 'Wants=network-online.target' >> /target/etc/systemd/system/report-ip.service; echo '[Service]' >> /target/etc/systemd/system/report-ip.service; echo 'Type=oneshot' >> /target/etc/systemd/system/report-ip.service; echo 'ExecStart=/bin/sh /usr/local/bin/report-ip.sh' >> /target/etc/systemd/system/report-ip.service; echo '[Install]' >> /target/etc/systemd/system/report-ip.service; echo 'WantedBy=multi-user.target' >> /target/etc/systemd/system/report-ip.service; ln -sf /etc/systemd/system/report-ip.service /target/etc/systemd/system/multi-user.target.wants/report-ip.service; sync; wget -q -O /dev/null __CTRLURL__/boot2disk/__VMID__; sync

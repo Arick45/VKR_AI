@@ -15,6 +15,8 @@ SLR расписания = оценка makespan / длина критическ
 """
 from __future__ import annotations
 
+import networkx as nx
+
 from app.operations import Operation, p_miss, p_success
 
 # (tau, p) по умолчанию; уточняются журналом наблюдений (адаптивность)
@@ -24,9 +26,15 @@ OP_DEFAULTS = {
     "create_device_record": (20, 0.03),
     "create_vm": (45, 0.05),
     "wait_install": (420, 0.08),
+    "boot_from_disk": (35, 0.03),
+    "resolve_ip": (60, 0.05),
+    "verify_ping": (12, 0.02),
     "wait_ssh": (90, 0.04),
+    "verify_network": (30, 0.04),
     "run_ansible": (180, 0.05),
     "finalize_device": (15, 0.02),
+    "mark_device_active": (12, 0.01),
+    "write_report": (5, 0.01),
 }
 
 MU_REPAIR = 1.0 / 300.0  # интенсивность восстановления, 1/с (5 мин)
@@ -74,39 +82,58 @@ class Plan:
             "p_miss": {k: round(p_miss(self.ops[k].coverage), 4)
                        for k in self.order
                        if self.ops[k].coverage is not None},
+            "weights": self.weights(),
             "n_ops": len(self.order),
         }
 
+    def weights(self) -> dict:
+        """omega_i = E[T_i] / sum(E[T]) — веса этапов «шкалы прогресса»
+        (слайд 10, формула 2 презентации)."""
+        total = self.expected_makespan
+        if total <= 0:
+            return {k: 0.0 for k in self.order}
+        return {k: round(self.ops[k].expected_duration() / total, 4)
+                for k in self.order}
 
-def _topo_order(ops: dict) -> list:
-    indeg = {k: 0 for k in ops}
-    succ = {k: [] for k in ops}
+    def amdahl(self) -> dict:
+        """Закон Амдала (слайд 11): доля параллелизма f и S(N) для N ВМ.
+
+        f = (работа, распараллеливаемая по ВМ) / общая работа: всё, кроме
+        serial-этапов (env.check), делится на N независимых цепочек.
+        """
+        serial = sum(self.ops[k].expected_duration() for k in self.order
+                     if self.ops[k].activity == "check_env")
+        total = self.expected_makespan
+        f = (total - serial) / total if total > 0 else 0.0
+        n = sum(1 for k in self.order if k.endswith(".ip"))  # число ВМ
+        sn = 1.0 / ((1.0 - f) + f / n) if n > 0 else 1.0
+        return {"f": round(f, 4), "n": n, "S(N)": round(sn, 2)}
+
+
+def _dag(ops: dict) -> nx.DiGraph:
+    g = nx.DiGraph()
+    for k in ops:
+        g.add_node(k)
     for k, op in ops.items():
         for d in op.depends_on:
-            succ[d].append(k)
-            indeg[k] += 1
-    ready = [k for k in ops if indeg[k] == 0]
-    order = []
-    while ready:
-        k = ready.pop(0)
-        order.append(k)
-        for s in succ[k]:
-            indeg[s] -= 1
-            if indeg[s] == 0:
-                ready.append(s)
-    if len(order) != len(ops):
+            g.add_edge(d, k)
+    if not nx.is_directed_acyclic_graph(g):
         raise ValueError("Цикл в DAG операций")
-    return order
+    return g
+
+
+def _topo_order(ops: dict) -> list:
+    return list(nx.topological_sort(_dag(ops)))
 
 
 def _upward_ranks(ops: dict) -> dict:
     """rank(v) = w(v) + max rank(u) по преемникам (обратный topo-проход)."""
-    order = _topo_order(ops)
+    g = _dag(ops)
     ranks: dict = {}
-    for k in reversed(order):
-        succs = [u for u, op in ops.items() if k in op.depends_on]
+    for k in reversed(list(nx.topological_sort(g))):
         w = ops[k].expected_duration()
-        ranks[k] = w + max((ranks[u] for u in succs), default=0.0)
+        ranks[k] = w + max((ranks[u] for u in g.successors(k)),
+                          default=0.0)
     return ranks
 
 
@@ -135,11 +162,16 @@ def _op(key: str, activity: str, params: dict, deps: list,
 
 
 def build_plan(spec: dict, stats: dict) -> Plan:
-    """Строит план развёртывания.
+    """Строит план развёртывания (валидация спецификации — app/spec.py).
 
-    spec:  {"vms": [{"vm_name", "role", "cores", "memory", "disk"}, ...]}
+    spec:  {"mode": "adaptive|fixed",
+            "vms": [{"vm_name", "role", "cores", "memory",
+                     "disks": [{"size_gb", "bus"}], "nic_model",
+                     "net_mode"}, ...]}
     stats: {"ops": {"<activity>": {"p", "tau", "coverage"}}} из metrics.json.
     """
+    from app import spec as spec_mod
+    spec = spec_mod.normalize_spec(spec)
     st = (stats or {}).get("ops") or {}
     ops: dict = {}
 
@@ -159,27 +191,48 @@ def build_plan(spec: dict, stats: dict) -> Plan:
 
     for vm in spec.get("vms", []):
         name, role = vm["vm_name"], vm["role"]
+        net_mode = vm.get("net_mode", "static")
         add(_op(f"{name}.ip", "allocate_ip",
-                {"vm_name": name, "role": role}, ["env.check"],
+                {"vm_name": name, "role": role, "net_mode": net_mode},
+                ["env.check"],
                 comp="release_ip", precond="ipam_pool_not_empty"))
         add(_op(f"{name}.record", "create_device_record",
                 {"vm_name": name, "role": role}, [f"{name}.ip"],
                 comp="remove_device"))
         add(_op(f"{name}.vm", "create_vm",
-                {"vm_name": name, "role": role,
+                {"vm_name": name, "role": role, "net_mode": net_mode,
                  "cores": vm.get("cores"), "memory": vm.get("memory"),
-                 "disk": vm.get("disk")},
+                 "disks": vm.get("disks"),
+                 "nic_model": vm.get("nic_model")},
                 [f"{name}.ip", f"{name}.record"],
                 comp="remove_vm", precond="vmid_and_storage_free"))
         add(_op(f"{name}.install", "wait_install",
-                {"vm_name": name}, [f"{name}.vm"], comp="remove_vm"))
+                {"vm_name": name}, [f"{name}.vm"], comp="remove_vm",
+                precond="boot2disk_signal_expected"))
+        add(_op(f"{name}.boot", "boot_from_disk",
+                {"vm_name": name}, [f"{name}.install"], comp="remove_vm"))
+        if net_mode == "dhcp":
+            add(_op(f"{name}.resolve", "resolve_ip",
+                    {"vm_name": name}, [f"{name}.boot"], comp="remove_vm",
+                    precond="report_ip_expected"))
+            after = f"{name}.resolve"
+        else:
+            after = f"{name}.boot"
+        add(_op(f"{name}.ping", "verify_ping",
+                {"vm_name": name}, [after]))
         add(_op(f"{name}.ssh", "wait_ssh",
-                {"vm_name": name}, [f"{name}.install"]))
+                {"vm_name": name}, [f"{name}.ping"]))
+        add(_op(f"{name}.netcheck", "verify_network",
+                {"vm_name": name}, [f"{name}.ssh"]))
         add(_op(f"{name}.configure", "run_ansible",
-                {"vm_name": name, "role": role}, [f"{name}.ssh"]))
+                {"vm_name": name, "role": role}, [f"{name}.netcheck"]))
         add(_op(f"{name}.finalize", "finalize_device",
                 {"vm_name": name}, [f"{name}.configure"],
                 comp="mark_device_failed"))
+        add(_op(f"{name}.activate", "mark_device_active",
+                {"vm_name": name}, [f"{name}.finalize"]))
+        # отчёт о развёртывании пишется самим workflow по завершении
+        # (app/workflows.py, шаг 5): у него есть журнал всех этапов
 
     order = _order_by_rank(ops)
     ranks = _upward_ranks(ops)

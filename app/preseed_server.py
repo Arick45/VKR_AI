@@ -6,6 +6,8 @@
                              из /data/specs/{vmid}.json, пишет activity create_vm);
   GET /boot2disk/{vmid}    — сигнал «установка завершена» (вызывается из
                              late_command установщика);
+  GET /report-ip/{vmid}?ip=...  — фактический адрес ВМ с первой загрузки
+                             (report-ip.service; принимает этап resolve_ip);
   GET /healthz             — проверка живости.
 """
 from __future__ import annotations
@@ -13,9 +15,26 @@ from __future__ import annotations
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from app.config import Config
+
+_NETCFG_STATIC = """d-i netcfg/disable_autoconfig boolean true
+d-i netcfg/dhcp_failed note
+d-i netcfg/dhcp_options select Configure network manually
+d-i netcfg/get_ipaddress string {ip}
+d-i netcfg/get_netmask string {netmask}
+d-i netcfg/get_gateway string {gateway}
+d-i netcfg/get_nameservers string {dns}
+d-i netcfg/confirm_static boolean true"""
+
+_NETCFG_DHCP = """d-i netcfg/disable_autoconfig boolean false
+d-i netcfg/dhcp_failed note
+d-i netcfg/get_ipaddress string
+d-i netcfg/get_netmask string
+d-i netcfg/get_gateway string
+d-i netcfg/get_nameservers string {dns}
+d-i netcfg/confirm_static boolean false"""
 
 
 def _read(path: str) -> str:
@@ -36,12 +55,17 @@ def render_preseed(vmid: str) -> str | None:
     if os.path.exists(pub_path):
         pub = _read(pub_path).strip()
     m = urlparse(Config.DEBIAN_MIRROR)
+    if spec.get("net_mode") == "dhcp":
+        netcfg = _NETCFG_DHCP.format(dns=spec.get("dns", Config.DNS))
+    else:
+        netcfg = _NETCFG_STATIC.format(
+            ip=spec.get("ip") or "", netmask=spec.get("netmask", Config.NETMASK),
+            gateway=spec.get("gateway", Config.GATEWAY),
+            dns=spec.get("dns", Config.DNS))
     repl = {
+        "__NETCFG__": netcfg,
+        "__ROOTDISK__": spec.get("boot_dev", "/dev/sda"),
         "__HOSTNAME__": spec["name"],
-        "__IP__": spec["ip"],
-        "__NETMASK__": spec.get("netmask", Config.NETMASK),
-        "__GATEWAY__": spec.get("gateway", Config.GATEWAY),
-        "__DNS__": spec.get("dns", Config.DNS),
         "__MIRROR_HOST__": m.hostname or "deb.debian.org",
         "__MIRROR_DIR__": m.path or "/debian",
         "__USER__": Config.VM_USER,
@@ -68,7 +92,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:  # noqa: N802 (http.server API)
-        path = urlparse(self.path).path.rstrip("/")
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/")
         if path == "/healthz":
             return self._send(200, "ok")
         if path.startswith("/preseed/"):
@@ -89,8 +114,25 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(signals, f"boot2disk-{vmid}"), "w") as f:
                 f.write("1")
             return self._send(200, "ok")
+        if path.startswith("/report-ip/"):
+            vmid = path.split("/")[-1]
+            if not vmid.isdigit():
+                return self._send(404, "vmid должен быть числом\n")
+            ip = (parse_qs(parsed.query).get("ip") or [""])[0].strip()
+            parts = ip.split(".")
+            ok = (len(parts) == 4 and
+                  all(p.isdigit() and 0 <= int(p) <= 255 for p in parts))
+            if not ok:
+                return self._send(400, f"некорректный ip: {ip!r}\n")
+            reports = os.path.join(Config.DATA_DIR, "reports-ip")
+            os.makedirs(reports, exist_ok=True)
+            with open(os.path.join(reports, vmid), "w") as f:
+                f.write(ip)
+            print(f"[preseed] report-ip vmid {vmid}: {ip}", flush=True)
+            return self._send(200, "ok")
         return self._send(404, "not found; см. /preseed/{vmid}.cfg, "
-                               "/boot2disk/{vmid}, /healthz\n")
+                               "/boot2disk/{vmid}, /report-ip/{vmid}?ip=..., "
+                               "/healthz\n")
 
     def log_message(self, fmt: str, *args) -> None:
         print("[preseed]", fmt % args, flush=True)

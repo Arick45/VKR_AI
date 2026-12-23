@@ -7,6 +7,8 @@ import os
 import subprocess
 import threading
 
+from concurrent.futures import ThreadPoolExecutor
+
 from temporalio.client import Client
 from temporalio.worker import Worker
 
@@ -39,10 +41,25 @@ def ensure_ssh_key() -> str:
 
 
 async def run_worker() -> None:
-    client = await Client.connect(Config.TEMPORAL_ADDRESS)
+    client = None
+    delay = 2
+    for attempt in range(1, 61):
+        try:
+            client = await Client.connect(Config.TEMPORAL_ADDRESS)
+            break
+        except Exception as exc:
+            LOG.warning("Temporal ещё не готов (%s); попытка %d/60, пауза %d c",
+                        exc, attempt, delay)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 15)
+    if client is None:
+        raise RuntimeError("Temporal недоступен после 60 попыток "
+                           f"({Config.TEMPORAL_ADDRESS})")
     worker = Worker(
         client,
         task_queue=Config.TASK_QUEUE,
+        # синхронные активности: обязателен пул потоков (temporalio >= 1.7)
+        activity_executor=ThreadPoolExecutor(max_workers=10),
         workflows=[workflows.DeployInfrastructure],
         activities=activities.ALL,
     )
